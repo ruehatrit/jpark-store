@@ -101,7 +101,7 @@ func writeMemberEvent(username, name, action, outcome string, before, after inte
 }
 func isAuditedPath(path string) bool {
 	switch path {
-	case "/api/action", "/api/worklog", "/api/daily/action", "/api/asset/action", "/api/issues-extra/action", "/api/pm", "/api/cctv/names":
+	case "/api/action", "/api/worklog", "/api/daily/action", "/api/asset/action", "/api/issues-extra/action", "/api/gojak/delete", "/api/pm", "/api/cctv/names":
 		return true
 	}
 	return false
@@ -114,6 +114,8 @@ func auditModule(path string) string {
 		return "บันทึกการทำงาน"
 	case "/api/daily/action":
 		return "Daily Check"
+	case "/api/gojak/delete":
+		return "Daily Check – GoJak"
 	case "/api/asset/action":
 		return "Asset Register"
 	case "/api/issues-extra/action":
@@ -139,6 +141,8 @@ func snapshotAudit(r *http.Request) (interface{}, error) {
 		worklogHandler(rec, request)
 	case "/api/daily/action":
 		dailyStateHandler(rec, request)
+	case "/api/gojak/delete":
+		goJakHandler(rec, request)
 	case "/api/asset/action":
 		assetStateHandler(rec, request)
 	case "/api/issues-extra/action":

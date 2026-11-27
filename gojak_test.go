@@ -77,4 +77,21 @@ func TestGoJakCheckAndSharedIssue(t *testing.T) {
 	if !strings.Contains(w.Body.String(), `"records":[]`) {
 		t.Fatalf("previous month should be empty: %s", w.Body.String())
 	}
+	deleteBody, _ := json.Marshal(map[string]string{"id": row.ID})
+	for _, test := range []struct {
+		month  string
+		status int
+	}{{"2026-10", http.StatusNotFound}, {"2026-11", http.StatusOK}} {
+		w = httptest.NewRecorder()
+		deleteGoJakHandler(w, httptest.NewRequest(http.MethodDelete, "/api/gojak/delete?month="+test.month, strings.NewReader(string(deleteBody))))
+		if w.Code != test.status {
+			t.Fatalf("delete in %s: %d %s", test.month, w.Code, w.Body.String())
+		}
+	}
+	w = httptest.NewRecorder()
+	extraState(w, httptest.NewRequest(http.MethodGet, "/api/issues-extra/state", nil))
+	if strings.Contains(w.Body.String(), row.ID) {
+		t.Fatalf("deleted check retained its issue: %s", w.Body.String())
+	}
+
 }

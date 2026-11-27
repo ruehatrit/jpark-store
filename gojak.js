@@ -27,7 +27,7 @@ function selectUnits() {
 function updateHydraulic(set) {
   const leak = $('result' + set + '-6');
   leak.disabled = $('hydraulic' + set).value === 'no';
-  if (leak.disabled) leak.value = 'untested';
+  if (leak.disabled) leak.querySelector('[value="untested"]').checked = true;
 }
 
 function updateSelectedUnits() {
@@ -54,20 +54,18 @@ function renderChecklist() {
       </label>
       <button class="soft gojak-mark-normal" type="button" id="gojak-normalAll${set}">ทำเครื่องหมายปกติทั้งชุด</button>
       <div class="checklist">${topics.map((topic, i) => `
-        <label>${esc(topic)}
-          <select id="gojak-result${set}-${i}">
-            <option value="untested">${statuses.untested}</option>
-            <option value="normal">${statuses.normal}</option>
-            <option value="broken">${statuses.broken}</option>
-          </select>
-        </label>`).join('')}</div>
+        <fieldset class="gojak-topic" id="gojak-result${set}-${i}">
+          <legend>${esc(topic)}</legend>
+          <div class="gojak-choices">${Object.entries(statuses).map(([value, label]) => `
+            <label><input type="radio" name="gojak-result-${set}-${i}" value="${value}"${value === 'untested' ? ' checked' : ''}> <span>${esc(label)}</span></label>`).join('')}</div>
+        </fieldset>`).join('')}</div>
     </fieldset>`).join('');
   for (const box of $('sets').querySelectorAll('input')) {
     $('hydraulic' + box.value).addEventListener('change', () => updateHydraulic(box.value));
     $('normalAll' + box.value).addEventListener('click', () => {
       topics.forEach((_, i) => {
         const result = $('result' + box.value + '-' + i);
-        if (!result.disabled) result.value = 'normal';
+        if (!result.disabled) result.querySelector('[value="normal"]').checked = true;
       });
     });
   }
@@ -86,7 +84,7 @@ function renderReport(rows) {
     ? `บันทึก ${rows.length} รายการ • พบชำรุด ${damaged} รายการ`
     : 'ไม่มีผลตรวจในช่วงที่เลือก';
   if (!rows.length) return;
-  const columns = ['วันที่', 'ชุด / รหัส', 'ผู้ตรวจ', ...topics, 'หมายเหตุ / งานซ่อม'];
+  const columns = ['วันที่', 'ชุด / รหัส', 'ผู้ตรวจ', ...topics, 'หมายเหตุ / งานซ่อม', 'จัดการ'];
   $('reportTable').innerHTML = `
     <table><thead><tr>${columns.map(label => `<th scope="col">${esc(label)}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(row => `
@@ -98,6 +96,7 @@ function renderReport(rows) {
           return `<td class="${esc(status)}">${esc(label)}</td>`;
         }).join('')}
         <td>${esc([row.note, row.work?.status].filter(Boolean).join('\n') || '–')}</td>
+        <td><button class="red" type="button" data-gojak-delete="${esc(row.id)}">ลบ</button></td>
       </tr>`).join('')}</tbody></table>`;
   $('print').disabled = false;
 }
@@ -151,7 +150,7 @@ $('checkForm').addEventListener('submit', async event => {
   const forms = selected.map(({value: set, dataset}) => ({
     date, set: Number(set), unit: dataset.unit, inspector,
     hydraulic: $('hydraulic' + set).value === 'yes', note: $('note').value,
-    results: topics.map((_, i) => $('result' + set + '-' + i).value),
+    results: topics.map((_, i) => $('result' + set + '-' + i).querySelector('input:checked').value),
   }));
   const controls = [...event.currentTarget.querySelectorAll('input,select,textarea,button')];
   controls.forEach(control => { control.disabled = true; });
@@ -279,6 +278,30 @@ function printReport() {
   if (popup.document.readyState === 'complete') print();
   else popup.addEventListener('load', print, {once: true});
 }
+
+$('reportTable').addEventListener('click', async event => {
+  const button = event.target.closest('[data-gojak-delete]');
+  if (!button) return;
+  const row = reportRows.find(item => item.id === button.dataset.gojakDelete);
+  if (!row) return;
+  const detail = `วันที่ ${row.date} · ชุดที่ ${row.set} · ${row.unit} · ผู้ตรวจ ${row.inspector}`;
+  if (!window.confirm(`ลบผลตรวจ GoJak นี้หรือไม่?\n${detail}${row.work ? '\nงานค้างที่ผูกกับผลตรวจนี้จะถูกลบด้วย' : ''}`)) return;
+  button.disabled = true;
+  const message = $('reportMessage');
+  try {
+    await request('/api/gojak/delete?month=' + encodeURIComponent(row.date.slice(0, 7)), {
+      method: 'DELETE', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({action: 'delete', id: row.id}),
+    });
+    await loadReport();
+    message.textContent = 'ลบผลตรวจ GoJak แล้ว';
+    if (typeof loadExtraIssues === 'function') loadExtraIssues();
+  } catch (error) {
+    message.classList.add('error');
+    message.textContent = error.message;
+    button.disabled = false;
+  }
+});
 
 $('sets').addEventListener('change', updateSelectedUnits);
 for (const id of ['reportMode', 'reportDay', 'reportMonth']) $(id).addEventListener('change', loadReport);

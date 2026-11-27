@@ -64,11 +64,13 @@ func normalizeAssetCategory(x *Asset) bool {
 	return old != x.Category
 }
 
+var goJakUnits = []struct{ id, name string }{
+	{"GOJAK-01", "GoJak ชุดที่ 1"},
+	{"GOJAK-02", "GoJak ชุดที่ 2"},
+}
+
 func seedGoJakAssets() {
-	for _, unit := range []struct{ id, name string }{
-		{"GOJAK-01", "GoJak ชุดที่ 1"},
-		{"GOJAK-02", "GoJak ชุดที่ 2"},
-	} {
+	for _, unit := range goJakUnits {
 		exists := false
 		for _, asset := range assetSt.Assets {
 			if strings.EqualFold(strings.TrimSpace(asset.AssetID), unit.id) {

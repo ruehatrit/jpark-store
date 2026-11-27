@@ -271,3 +271,54 @@ func goJakHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method", http.StatusMethodNotAllowed)
 	}
 }
+
+func deleteGoJakRecord(ctx context.Context, id, month string) (bool, error) {
+	if goJakCol != nil {
+		result, err := goJakCol.DeleteOne(ctx, bson.M{
+			"_id": id, "date": bson.M{"$gte": month + "-01", "$lte": month + "-31"},
+		})
+		return err == nil && result.DeletedCount == 1, err
+	}
+	goJakMu.Lock()
+	defer goJakMu.Unlock()
+	rows, err := readLocalGoJak()
+	if err != nil {
+		return false, err
+	}
+	for i, row := range rows {
+		if row.ID == id && strings.HasPrefix(row.Date, month+"-") {
+			return true, writeLocalGoJak(append(rows[:i], rows[i+1:]...))
+		}
+	}
+	return false, nil
+}
+
+func deleteGoJakHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodDelete {
+		w.Header().Set("Allow", http.MethodDelete)
+		http.Error(w, "method", http.StatusMethodNotAllowed)
+		return
+	}
+	month := r.URL.Query().Get("month")
+	var body struct {
+		ID string `json:"id"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1024)
+	if _, err := time.Parse("2006-01", month); err != nil || json.NewDecoder(r.Body).Decode(&body) != nil || body.ID == "" {
+		http.Error(w, "กรุณาระบุผลตรวจที่ต้องการลบ", http.StatusBadRequest)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	found, err := deleteGoJakRecord(ctx, body.ID, month)
+	if err != nil {
+		http.Error(w, "ลบผลตรวจ GoJak ไม่สำเร็จ", http.StatusServiceUnavailable)
+		return
+	}
+	if !found {
+		http.Error(w, "ไม่พบผลตรวจในเดือนที่เลือก", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+}

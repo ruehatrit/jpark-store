@@ -19,3 +19,10 @@
 #gojak .gojak-unit legend{padding:0 6px}
 #gojak .gojak-equipment-type{display:block;max-width:280px;margin-bottom:10px}
 #gojak .gojak-mark-normal{margin-bottom:10px}
+#gojak .gojak-topic{margin:0;padding:9px 10px;border:1px solid #d8e5f0;border-radius:9px}
+#gojak .gojak-topic legend{margin:0;padding:0 4px}
+#gojak .gojak-choices{display:flex;gap:5px;flex-wrap:wrap}
+#gojak .gojak-choices label{display:flex;align-items:center;gap:4px;padding:4px 7px;line-height:1.25;cursor:pointer}
+#gojak .gojak-choices input{width:auto;margin:0;accent-color:#1768ac}
+#gojak .gojak-choices label:has(input:checked){border-color:#1768ac;background:#e0efff}
+#gojak .gojak-topic:disabled .gojak-choices{opacity:.55}

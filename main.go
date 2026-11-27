@@ -48,9 +48,10 @@ type User struct {
 }
 
 type State struct {
-	Items []Item `json:"items" bson:"items"`
-	Txs   []Tx   `json:"txs" bson:"txs"`
-	Users []User `json:"users" bson:"users"`
+	Items            []Item `json:"items" bson:"items"`
+	Txs              []Tx   `json:"txs" bson:"txs"`
+	Users            []User `json:"users" bson:"users"`
+	GoJakStockSeeded bool   `json:"goJakStockSeeded,omitempty" bson:"goJakStockSeeded,omitempty"`
 }
 
 var mu sync.Mutex
@@ -116,10 +117,11 @@ var st = State{
 const dataFile = "/tmp/jpark-store.json"
 
 type stateDoc struct {
-	ID    string `bson:"_id"`
-	Items []Item `bson:"items"`
-	Txs   []Tx   `bson:"txs"`
-	Users []User `bson:"users"`
+	ID               string `bson:"_id"`
+	Items            []Item `bson:"items"`
+	Txs              []Tx   `bson:"txs"`
+	Users            []User `bson:"users"`
+	GoJakStockSeeded bool   `bson:"goJakStockSeeded,omitempty"`
 }
 
 func normalizeState() {
@@ -164,7 +166,7 @@ func load() {
 		var d stateDoc
 		err := stateCol.FindOne(ctx, bson.M{"_id": "main"}).Decode(&d)
 		if err == mongo.ErrNoDocuments {
-			d = stateDoc{ID: "main", Items: st.Items, Txs: st.Txs, Users: st.Users}
+			d = stateDoc{ID: "main", Items: st.Items, Txs: st.Txs, Users: st.Users, GoJakStockSeeded: st.GoJakStockSeeded}
 			if _, err = stateCol.InsertOne(ctx, d); err != nil {
 				fmt.Println("MongoDB seed error:", err)
 				useMongo = false
@@ -173,7 +175,7 @@ func load() {
 			fmt.Println("MongoDB load error:", err)
 			useMongo = false
 		} else {
-			st = State{Items: d.Items, Txs: d.Txs, Users: d.Users}
+			st = State{Items: d.Items, Txs: d.Txs, Users: d.Users, GoJakStockSeeded: d.GoJakStockSeeded}
 		}
 		if useMongo {
 			normalizeState()
@@ -196,7 +198,7 @@ func save() error {
 	if useMongo && stateCol != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		d := stateDoc{ID: "main", Items: st.Items, Txs: st.Txs, Users: st.Users}
+		d := stateDoc{ID: "main", Items: st.Items, Txs: st.Txs, Users: st.Users, GoJakStockSeeded: st.GoJakStockSeeded}
 		res, err := stateCol.ReplaceOne(ctx, bson.M{"_id": "main"}, d)
 		if err != nil {
 			return err
@@ -238,8 +240,31 @@ func nextUser() int {
 	return m + 1
 }
 
+func seedGoJakStock() {
+	if st.GoJakStockSeeded {
+		return
+	}
+	for _, unit := range goJakUnits {
+		found := false
+		for _, item := range st.Items {
+			if strings.Contains(strings.ToUpper(item.Name), unit.id) || strings.EqualFold(strings.TrimSpace(item.Name), unit.name) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			st.Items = append(st.Items, Item{ID: nextItem(), Cat: "เครื่องมือช่าง", Name: unit.name + " (" + unit.id + ")", Unit: "ชุด"})
+		}
+	}
+	st.GoJakStockSeeded = true
+	if err := save(); err != nil {
+		fmt.Println("GoJak stock seed:", err)
+	}
+}
+
 func main() {
 	load()
+	seedGoJakStock()
 	initMembers()
 	initAttendance()
 	initDailyCheck()
@@ -252,6 +277,7 @@ func main() {
 	initSharedShiftBackfill()
 	initSeptemberBackfill()
 	http.HandleFunc("/api/gojak", requireAuth(goJakHandler))
+	http.HandleFunc("/api/gojak/delete", requireAuth(deleteGoJakHandler))
 	http.HandleFunc("/api/issues-extra/state", requireAuth(extraState))
 	http.HandleFunc("/api/issues-extra/action", requireAuth(extraAction))
 	http.HandleFunc("/api/cctv/ingest", cctvIngest)
