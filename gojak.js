@@ -1,12 +1,14 @@
+window.goJak = (() => {
 'use strict';
 
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById('gojak-' + id);
 const statuses = {normal: 'ปกติ', broken: 'ชำรุด–งดใช้', untested: 'ยังไม่ได้ทดสอบ'};
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
   ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[char]);
 const today = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Bangkok'}).format(new Date());
 let topics = [];
 let reportRequest = 0;
+let reportRows = [];
 
 $('date').value = $('reportDay').value = today;
 $('reportMonth').value = today.slice(0, 7);
@@ -18,31 +20,67 @@ async function request(path, options) {
   return response.json();
 }
 
-function updateUnitPlaceholder() {
-  $('unit').placeholder = 'เช่น GOJAK-0' + $('set').value;
+function selectUnits() {
+  return [...$('sets').querySelectorAll('input:checked')];
 }
 
-function updateHydraulic() {
-  const leak = $('result6');
-  if (!leak) return;
-  leak.disabled = $('hydraulic').value === 'no';
+function updateHydraulic(set) {
+  const leak = $('result' + set + '-6');
+  leak.disabled = $('hydraulic' + set).value === 'no';
   if (leak.disabled) leak.value = 'untested';
 }
 
+function updateSelectedUnits() {
+  for (const box of $('sets').querySelectorAll('input')) {
+    const panel = $('unit' + box.value);
+    if (panel) {
+      panel.hidden = !box.checked;
+      panel.disabled = !box.checked;
+      updateHydraulic(box.value);
+    }
+  }
+}
+
 function renderChecklist() {
-  $('checks').innerHTML = topics.map((topic, i) => `
-    <label>${esc(topic)}
-      <select id="result${i}">
-        <option value="untested">${statuses.untested}</option>
-        <option value="normal">${statuses.normal}</option>
-        <option value="broken">${statuses.broken}</option>
-      </select>
-    </label>`).join('');
-  updateHydraulic();
+  $('checks').innerHTML = [...$('sets').querySelectorAll('input')].map(({value: set, dataset}) => `
+    <fieldset id="gojak-unit${set}" class="gojak-unit">
+      <legend>ชุดที่ ${set} · ${esc(dataset.unit)}</legend>
+      <label class="gojak-equipment-type">ระบบยก
+        <select id="gojak-hydraulic${set}" required>
+          <option value="">เลือกประเภท</option>
+          <option value="yes">ไฮดรอลิก</option>
+          <option value="no">กลไก / ไม่มีไฮดรอลิก</option>
+        </select>
+      </label>
+      <button class="soft gojak-mark-normal" type="button" id="gojak-normalAll${set}">ทำเครื่องหมายปกติทั้งชุด</button>
+      <div class="checklist">${topics.map((topic, i) => `
+        <label>${esc(topic)}
+          <select id="gojak-result${set}-${i}">
+            <option value="untested">${statuses.untested}</option>
+            <option value="normal">${statuses.normal}</option>
+            <option value="broken">${statuses.broken}</option>
+          </select>
+        </label>`).join('')}</div>
+    </fieldset>`).join('');
+  for (const box of $('sets').querySelectorAll('input')) {
+    $('hydraulic' + box.value).addEventListener('change', () => updateHydraulic(box.value));
+    $('normalAll' + box.value).addEventListener('click', () => {
+      topics.forEach((_, i) => {
+        const result = $('result' + box.value + '-' + i);
+        if (!result.disabled) result.value = 'normal';
+      });
+    });
+  }
+  updateSelectedUnits();
   $('save').disabled = false;
 }
 
+function resultLabel(row, i) {
+  return i === 6 && !row.hydraulic ? 'ไม่มีไฮดรอลิก' : statuses[row.results[i]];
+}
+
 function renderReport(rows) {
+  reportRows = rows;
   const damaged = rows.filter(row => row.results.includes('broken')).length;
   $('summary').textContent = rows.length
     ? `บันทึก ${rows.length} รายการ • พบชำรุด ${damaged} รายการ`
@@ -56,7 +94,7 @@ function renderReport(rows) {
         <td>${esc(row.date)}</td><td>ชุดที่ ${esc(row.set)}<br><strong>${esc(row.unit)}</strong></td>
         <td>${esc(row.inspector)}</td>
         ${row.results.map((status, i) => {
-          const label = i === 6 && !row.hydraulic ? 'ไม่มีไฮดรอลิก' : statuses[status];
+          const label = resultLabel(row, i);
           return `<td class="${esc(status)}">${esc(label)}</td>`;
         }).join('')}
         <td>${esc([row.note, row.work?.status].filter(Boolean).join('\n') || '–')}</td>
@@ -71,6 +109,7 @@ async function loadReport() {
   $('monthField').hidden = daily;
   const period = daily ? $('reportDay').value : $('reportMonth').value;
   $('reportHeading').textContent = `รายงาน GoJak ${daily ? 'รายวัน' : 'รายเดือน'} ${period}`;
+  reportRows = [];
   $('reportTable').replaceChildren();
   $('summary').textContent = '';
   $('print').disabled = true;
@@ -100,42 +139,161 @@ async function loadReport() {
 $('checkForm').addEventListener('submit', async event => {
   event.preventDefault();
   if ($('save').disabled) return;
-  const form = {
-    date: $('date').value, set: Number($('set').value), unit: $('unit').value,
-    inspector: $('inspector').value, hydraulic: $('hydraulic').value === 'yes',
-    note: $('note').value, results: topics.map((_, i) => $('result' + i).value),
-  };
   const message = $('message');
+  const selected = selectUnits();
+  const inspector = [...$('inspector').querySelectorAll('input:checked')].map(input => input.value).join(' / ');
+  if (!inspector || !selected.length) {
+    message.classList.add('error');
+    message.textContent = 'กรุณาติ๊กเลือกผู้ตรวจและชุดที่ตรวจ';
+    return;
+  }
+  const date = $('date').value;
+  const forms = selected.map(({value: set, dataset}) => ({
+    date, set: Number(set), unit: dataset.unit, inspector,
+    hydraulic: $('hydraulic' + set).value === 'yes', note: $('note').value,
+    results: topics.map((_, i) => $('result' + set + '-' + i).value),
+  }));
   const controls = [...event.currentTarget.querySelectorAll('input,select,textarea,button')];
   controls.forEach(control => { control.disabled = true; });
   message.classList.remove('error');
   message.textContent = 'กำลังบันทึก…';
   try {
-    const data = await request('/api/gojak', {
+    const results = await Promise.allSettled(forms.map(form => request('/api/gojak', {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(form),
+    })));
+    const errors = [];
+    let saved = 0;
+    let damaged = 0;
+    results.forEach((result, i) => {
+      if (result.status === 'fulfilled') {
+        saved++;
+        if (result.value.issue) damaged++;
+        selected[i].checked = false;
+      } else {
+        errors.push(`ชุดที่ ${forms[i].set} ${result.reason.message}`);
+      }
     });
-    message.textContent = data.issue ? 'บันทึกและส่งเข้างานค้างแล้ว' : 'บันทึกผลตรวจแล้ว';
-    $('unit').value = '';
-    $('note').value = '';
-    $('hydraulic').value = '';
-    topics.forEach((_, i) => { $('result' + i).value = 'untested'; });
-    $('reportMode').value = 'day';
-    $('reportDay').value = form.date;
-    $('reportMonth').value = form.date.slice(0, 7);
-    await loadReport();
-  } catch (error) {
-    message.classList.add('error');
-    message.textContent = error.message;
+    if (saved) {
+      $('reportMode').value = 'day';
+      $('reportDay').value = date;
+      $('reportMonth').value = date.slice(0, 7);
+      await loadReport();
+    }
+    if (!errors.length) {
+      $('note').value = '';
+      renderChecklist();
+    }
+    message.classList.toggle('error', errors.length > 0);
+    message.textContent = [
+      saved ? `บันทึกแล้ว ${saved} ชุด` : '',
+      damaged ? `ส่งเข้างานค้าง ${damaged} ชุด` : '',
+      ...errors,
+    ].filter(Boolean).join(' · ');
   } finally {
     controls.forEach(control => { control.disabled = false; });
-    updateHydraulic();
+    updateSelectedUnits();
   }
 });
 
-$('hydraulic').addEventListener('change', updateHydraulic);
-$('set').addEventListener('change', updateUnitPlaceholder);
-updateUnitPlaceholder();
+function formatDate(value, monthOnly = false) {
+  const date = new Date(value + (monthOnly ? '-01' : '') + 'T12:00:00+07:00');
+  return new Intl.DateTimeFormat('th-TH', {
+    year: 'numeric', month: 'long', ...(monthOnly ? {} : {day: 'numeric'}), timeZone: 'Asia/Bangkok',
+  }).format(date);
+}
+
+function printDailyRows(rows) {
+  return rows.map(row => `
+    <section class="unit">
+      <h2>ชุดที่ ${esc(row.set)} · ${esc(row.unit)}</h2>
+      <p class="meta"><b>ผู้ตรวจ</b> ${esc(row.inspector)} <span><b>ระบบยก</b> ${row.hydraulic ? 'ไฮดรอลิก' : 'กลไก / ไม่มีไฮดรอลิก'}</span></p>
+      <table><thead><tr><th>หัวข้อตรวจ</th><th class="result">ผลตรวจ</th></tr></thead>
+      <tbody>${topics.map((topic, i) => `<tr><td>${esc(topic)}</td><td class="${esc(row.results[i])}">${esc(resultLabel(row, i))}</td></tr>`).join('')}</tbody></table>
+      <p class="note"><b>หมายเหตุ</b> ${esc(row.note || '–')}${row.work ? `<br><b>สถานะงานซ่อม</b> ${esc(row.work.status)}` : ''}</p>
+    </section>`).join('');
+}
+
+function printMonthlyRows(rows) {
+  return `<table class="monthly">
+    <thead><tr><th>วันที่ตรวจ</th><th>ชุด / รหัส</th><th>ผู้ตรวจ</th><th>ผลตรวจ</th><th>รายละเอียด / งานซ่อม</th></tr></thead>
+    <tbody>${rows.map(row => {
+      const failed = topics.filter((_, i) => row.results[i] === 'broken');
+      const skipped = topics.filter((_, i) => row.results[i] === 'untested' && (i !== 6 || row.hydraulic));
+      const normal = row.results.filter(status => status === 'normal').length;
+      const details = [
+        failed.length ? `ชำรุด–งดใช้ · ${failed.join(', ')}` : '',
+        skipped.length ? `ยังไม่ได้ทดสอบ · ${skipped.join(', ')}` : '',
+        row.note, row.work?.status,
+      ].filter(Boolean);
+      return `<tr><td>${esc(formatDate(row.date))}</td><td>ชุดที่ ${esc(row.set)}<br><b>${esc(row.unit)}</b></td>
+        <td>${esc(row.inspector)}</td><td>ปกติ ${normal} · ชำรุด ${failed.length}<br>ยังไม่ได้ทดสอบ ${skipped.length}${row.hydraulic ? '' : '<br>ไม่มีไฮดรอลิก'}</td>
+        <td class="note">${esc(details.join('\n') || '–')}</td></tr>`;
+    }).join('')}</tbody></table>`;
+}
+
+function printReport() {
+  if (!reportRows.length) return;
+  const daily = $('reportMode').value === 'day';
+  const period = daily ? $('reportDay').value : $('reportMonth').value;
+  const title = `รายงานตรวจ GoJak ${daily ? 'รายวัน' : 'รายเดือน'}`;
+  const rows = [...reportRows];
+  const damaged = rows.filter(row => row.work).length;
+  const popup = window.open('', '_blank', 'width=1000,height=850');
+  if (!popup) {
+    $('reportMessage').textContent = 'กรุณาอนุญาตให้เปิดหน้าต่างใหม่เพื่อพิมพ์รายงาน';
+    return;
+  }
+  popup.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8">
+    <title>${esc(title)} · ${esc(period)}</title>
+    <style>
+    @page{size:A4 ${daily ? 'portrait' : 'landscape'};margin:12mm}
+    *{box-sizing:border-box}
+    body{font:11pt Tahoma,"Segoe UI",sans-serif;color:#172b43;margin:0}
+    header{display:flex;gap:16px;align-items:center;border-bottom:2px solid #244d72;padding-bottom:12px}
+    header img{width:94px;max-height:48px;object-fit:contain}
+    h1{font-size:20pt;margin:0 0 4px} h2{font-size:13pt;margin:0;padding:7px 10px;background:#eaf1f8}
+    p{margin:6px 0} .period{color:#415b72;font-weight:bold}
+    .summary{display:flex;gap:22px;margin:12px 0;padding:8px 0;border-bottom:1px solid #a7b8ca}
+    .unit{border:1px solid #a7b8ca;margin:0 0 12px;break-inside:avoid}
+    .unit p{padding:0 10px}.meta span{margin-left:20px}.result{width:34%}
+    table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10pt}
+    thead{display:table-header-group}
+    th,td{border:1px solid #c5d0dc;text-align:left;vertical-align:top;padding:4px 8px;overflow-wrap:anywhere}
+    th{background:#eaf1f8}tr{break-inside:avoid}
+    .monthly th:nth-child(1){width:14%}.monthly th:nth-child(2){width:13%}
+    .monthly th:nth-child(3){width:16%}.monthly th:nth-child(4){width:20%}
+    .note{white-space:pre-wrap;overflow-wrap:anywhere}
+    .broken{color:#9a2626;font-weight:bold}.normal{color:#125744}
+    .sign{display:flex;gap:32px;justify-content:flex-end;margin-top:24px;break-inside:avoid}
+    .sign div{width:180px;text-align:center;padding-top:6px;border-top:1px solid #75889a}
+    </style></head><body>
+    <header><img src="${esc(location.origin)}/hospital-logo.png" alt="SiPH">
+      <div><h1>${esc(title)}</h1><p>JPARK · โรงพยาบาลศิริราช ปิยมหาราชการุณย์</p><p class="period">${esc(formatDate(period, !daily))}</p></div>
+    </header>
+    <div class="summary"><span><b>${rows.length}</b> รายการตรวจ</span><span><b>${damaged}</b> รายการพบชำรุด</span></div>
+    ${daily ? printDailyRows(rows) : printMonthlyRows(rows)}
+    <div class="sign"><div>ผู้ตรวจ</div><div>ผู้รับรอง</div></div>
+    </body></html>`);
+  popup.document.close();
+  const print = () => { popup.focus(); popup.print(); };
+  if (popup.document.readyState === 'complete') print();
+  else popup.addEventListener('load', print, {once: true});
+}
+
+$('sets').addEventListener('change', updateSelectedUnits);
 for (const id of ['reportMode', 'reportDay', 'reportMonth']) $(id).addEventListener('change', loadReport);
 $('refresh').addEventListener('click', loadReport);
-$('print').addEventListener('click', () => window.print());
-loadReport();
+$('print').addEventListener('click', printReport);
+
+return {
+  open(users) {
+    const picker = $('inspector');
+    const selected = new Set([...picker.querySelectorAll('input:checked')].map(input => input.value));
+    const names = [...new Set(users.map(user => user.name?.trim()).filter(Boolean))];
+    picker.innerHTML = names.length
+      ? names.map(name => `<label><input type="checkbox" value="${esc(name)}"${selected.has(name) ? ' checked' : ''}> ${esc(name)}</label>`).join('')
+      : '<span>ยังไม่มีรายชื่อผู้ตรวจใน Daily Check</span>';
+    loadReport();
+  },
+};
+})();

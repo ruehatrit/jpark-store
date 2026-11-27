@@ -132,7 +132,7 @@ func makeGoJakRecord(check GoJakCheck) (goJakRecord, error) {
 	_, dateErr := time.Parse("2006-01-02", check.Date)
 	if dateErr != nil || len(check.Date) != 10 || check.Set < 1 || check.Set > 2 ||
 		check.Unit == "" || utf8.RuneCountInString(check.Unit) > 40 ||
-		check.Inspector == "" || utf8.RuneCountInString(check.Inspector) > 60 ||
+		check.Inspector == "" || utf8.RuneCountInString(check.Inspector) > 400 ||
 		len(check.Note) > 1500 || check.Hydraulic == nil || len(check.Results) != len(goJakTopics) {
 		return goJakRecord{}, errors.New("กรุณาตรวจสอบวันที่ ชุด รหัสตัวอุปกรณ์ ผู้ตรวจ ประเภท และผลตรวจทั้ง 8 หัวข้อ")
 	}

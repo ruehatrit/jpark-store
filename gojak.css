@@ -1,0 +1,21 @@
+#gojak [hidden]{display:none!important}
+#gojak .fields,#gojak .checklist{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px}
+#gojak fieldset{border:0;padding:0;margin:18px 0;min-width:0}
+#gojak legend{font-weight:700;margin-bottom:10px}
+#gojak .checklist label{margin:0;border:1px solid #d8e5f0;background:#f4f8fc;border-radius:10px;padding:10px}
+#gojak .checklist select{margin-top:7px}
+#gojak .actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:14px}
+#gojak .report-head{display:flex;align-items:center;gap:12px;margin-top:16px}
+#gojak .report-head img{height:38px;max-width:120px;object-fit:contain}
+#gojak .report-head h3,#gojak .report-head p{margin:0}
+#gojak .table-wrap{overflow:auto}
+#gojak td{vertical-align:top;white-space:normal}
+#gojak td:last-child{white-space:pre-wrap}
+#gojak .broken,#gojak .error{color:#a32d2d;font-weight:700}
+#gojak .normal{color:#14684c}
+#gojak .untested{color:#4e6174}
+#gojak button:disabled{opacity:.55;cursor:default}
+#gojak .gojak-unit{border:1px solid #cddce9;border-radius:12px;padding:12px}
+#gojak .gojak-unit legend{padding:0 6px}
+#gojak .gojak-equipment-type{display:block;max-width:280px;margin-bottom:10px}
+#gojak .gojak-mark-normal{margin-bottom:10px}

@@ -54,13 +54,13 @@ button,.primary,.login-btn{transition:transform .18s ease,filter .18s ease}butto
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 
 </style>
-<style>.people-picker{display:flex;flex-wrap:wrap;gap:8px;padding:10px;border:1px solid #ccdaea;border-radius:12px;background:#fff}.people-picker label{display:flex;gap:7px;align-items:center;margin:0;padding:7px;background:#eef5ff;border-radius:8px}.people-picker input{width:17px;height:17px}</style></head>
+<style>.people-picker{display:flex;flex-wrap:wrap;gap:8px;padding:10px;border:1px solid #ccdaea;border-radius:12px;background:#fff}.people-picker label{display:flex;gap:7px;align-items:center;margin:0;padding:7px;background:#eef5ff;border-radius:8px}.people-picker input{width:17px;height:17px}</style><link rel="stylesheet" href="/gojak.css"></head>
 <body>
 <aside class="side">
   <div class="brand"><div class="mark">✓</div><div><b>JPARK</b><small>DAILY EQUIPMENT CHECK</small></div></div>
   <div class="navtitle">ตรวจสอบประจำวัน</div>
   <div class="nav on" onclick="page('check',this)">✓ แบบตรวจประจำวัน</div>
-  <div class="nav" onclick="location.href='/gojak.html'">✓ Daily Check – GoJak</div>
+  <div class="nav" id="gojakNav" onclick="page('gojak',this)">✓ ตรวจ GoJak</div>
   <div class="nav" onclick="page('history',this)">◷ ประวัติการตรวจ</div>
   <div class="nav" onclick="page('issues',this)">⚠ รายการผิดปกติ / งานค้าง <span id="issueNavCount" style="float:right;background:#dc5858;color:#fff;border-radius:20px;padding:1px 7px;font-size:10px">0</span></div>
   <div class="nav" onclick="page('setup',this)">▣ ตั้งค่ารายการตรวจ</div>
@@ -73,7 +73,7 @@ button,.primary,.login-btn{transition:transform .18s ease,filter .18s ease}butto
   <div class="hero"><div><h2>Daily Parking Equipment Inspection</h2><p>บันทึกผลตรวจอุปกรณ์ลานจอด แยกจากระบบ Store โดยอิสระ และมี Report รายเดือน</p></div><img src="hospital-logo.png" alt="SIPH"></div>
 
   <section id="check">
-    <div class="panel"><div class="ph"><div><h3>GoJak ชุดที่ 1 และชุดที่ 2</h3><div class="hint">ตรวจแยกแต่ละตัว 8 หัวข้อ</div></div><button class="primary" onclick="location.href='/gojak.html'">เปิดแบบตรวจ GoJak</button></div></div>
+    <div class="panel"><div class="ph"><div><h3>GoJak ชุดที่ 1 และชุดที่ 2</h3><div class="hint">ตรวจแยกแต่ละตัว 8 หัวข้อ</div></div><button class="primary" onclick="page('gojak',$('gojakNav'))">เปิดแบบตรวจ GoJak</button></div></div>
     <div class="cards">
       <div class="kpi" style="--a:#1678c8"><div class="label">จุดตรวจทั้งหมด</div><div class="num" id="kTotal">0</div><small class="muted">รายการ</small></div>
       <div class="kpi" style="--a:#198f6a"><div class="label">ปกติ</div><div class="num" id="kOk">0</div><small class="muted">รายการวันนี้</small></div>
@@ -168,7 +168,46 @@ button,.primary,.login-btn{transition:transform .18s ease,filter .18s ease}butto
     <div class="panel"><div class="ph"><div><h3>⚠ งานค้างที่ยังแก้ไม่เสร็จ</h3><div class="hint">ดึงรายการผิดปกติจากวันก่อนที่ยังไม่ซ่อมเสร็จมาแสดงอัตโนมัติ</div></div><span class="badge" id="reportOpenCount">0 รายการ</span></div><div id="reportOpenTable"></div></div>
     <div class="panel"><div class="ph"><h3>รายละเอียดผลตรวจ</h3><span class="badge" id="reportCount"></span></div><div id="reportTable"></div></div>
   </section>
+<section id="gojak" class="hide">
+<section class="panel screen-only" aria-labelledby="gojak-formTitle">
+  <h2 id="gojak-formTitle">บันทึกผลตรวจ GoJak</h2>
+  <form id="gojak-checkForm">
+    <div class="fields">
+      <label>วันที่ตรวจ <input id="gojak-date" type="date" required></label>
+      <div><label>ผู้ตรวจ</label><div class="people-picker" id="gojak-inspector"></div></div>
+    </div>
+    <fieldset>
+      <legend>ชุดที่ตรวจ</legend>
+      <div class="people-picker" id="gojak-sets">
+        <label><input type="checkbox" value="1" data-unit="GOJAK-01"> ชุดที่ 1 · GOJAK-01</label>
+        <label><input type="checkbox" value="2" data-unit="GOJAK-02"> ชุดที่ 2 · GOJAK-02</label>
+      </div>
+    </fieldset>
+    <div id="gojak-checks"></div>
+    <label>หมายเหตุ <textarea id="gojak-note" maxlength="500" rows="2" placeholder="ระบุอาการที่พบหรือรายละเอียดเพิ่มเติม"></textarea></label>
+    <div class="actions"><button class="primary" id="gojak-save" disabled>บันทึกผลตรวจ</button><span id="gojak-message" role="status"></span></div>
+    
+  </form>
+</section>
+<section id="gojak-report" class="panel" aria-labelledby="gojak-reportTitle">
+  <h2 id="gojak-reportTitle" class="screen-only">รายงานผลตรวจ GoJak</h2>
+  <div class="fields screen-only">
+    <label>รูปแบบรายงาน <select id="gojak-reportMode"><option value="day">รายวัน</option><option value="month">รายเดือน</option></select></label>
+    <label id="gojak-dayField">วันที่รายงาน <input type="date" id="gojak-reportDay"></label>
+    <label id="gojak-monthField" hidden>เดือนรายงาน <input type="month" id="gojak-reportMonth"></label>
+  </div>
+  <div class="actions screen-only">
+    <button type="button" class="soft" id="gojak-refresh">โหลดรายงานใหม่</button>
+    <button type="button" class="primary" id="gojak-print" disabled>พิมพ์รายงาน GoJak</button>
+    <span id="gojak-reportMessage" role="status"></span>
+  </div>
+  <div class="report-head"><img src="/hospital-logo.png" alt="SiPH"><div><h3 id="gojak-reportHeading"></h3><p>JPARK • โรงพยาบาลศิริราช ปิยมหาราชการุณย์</p></div></div>
+  <p id="gojak-summary"></p>
+  <div class="table-wrap" id="gojak-reportTable"></div>
+</section>
+</section>
 </main>
+<script src="/gojak.js"></script>
 <script>
 const $=id=>document.getElementById(id);let zones=[],items=[],records=[],users=[],assets=[],goJakIssues=[];
 const today=()=>{let d=new Date(),o=d.getTimezoneOffset();return new Date(d.getTime()-o*60000).toISOString().slice(0,10)};
@@ -181,8 +220,8 @@ async function createExtraIssue(){try{await extraRequest('create',{title:$('extr
 async function saveExtraIssue(id,i){try{await extraRequest('update',{id,status:$('exst'+i).value,note:$('exnote'+i).value,assignee:$('exwho'+i).value});await loadExtraIssues()}catch(e){alert(e.message)}}
 async function loadExtraIssues(){try{let r=await fetch('/api/issues-extra/state',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);let d=await r.json(),list=d.issues||[];goJakIssues=list.filter(x=>x.source==='GoJak');renderReport();renderIssues();list.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));$('extraIssueTable').innerHTML=tbl(['ประเภท / รายการ','จุดติดตั้ง','วันที่พบ','ผู้รับผิดชอบ','สถานะ / ขั้นตอน','หมายเหตุ / บันทึก'],list.map((x,i)=>`<tr><td><b>${esc(x.title)}</b><br><span class="tag">${esc(x.source)}</span>${x.inspectionDetail?'<br><small>'+esc(x.inspectionDetail)+'</small>':''}${x.inspectionNote?'<br><small>'+esc(x.inspectionNote)+'</small>':''}${x.recovered?'<br><small style="color:#198f6a">กล้องกลับมา Online แล้ว (รอปิดงาน)</small>':''}</td><td>${esc(x.location||'-')}</td><td>${esc((x.inspectionDate||x.createdAt||'').slice(0,10))}</td><td><input id="exwho${i}" value="${esc(x.assignee||'')}" placeholder="ผู้รับผิดชอบ"></td><td><select id="exst${i}">${extraStatuses.map(v=>`<option ${v===x.status?'selected':''}>${esc(v)}</option>`).join('')}</select><button class="primary" style="margin-top:7px" onclick="saveExtraIssue('${esc(x.id)}',${i})">บันทึกสถานะ</button></td><td><input id="exnote${i}" value="${esc(x.note||'')}" placeholder="รายละเอียดการดำเนินการ"></td></tr>`));$('extraStorageNote').textContent=d.durable?'จัดเก็บงานใน MongoDB':'คำเตือน: ยังไม่ได้ตั้งค่า MongoDB ข้อมูลใช้ที่เก็บชั่วคราวของเซิร์ฟเวอร์และอาจหายเมื่อ Deploy/Restart';}catch(e){$('extraIssueTable').textContent='โหลดงานทั่วไป / CCTV ไม่สำเร็จ: '+e.message}}
 
-function page(id,e){['check','history','issues','setup','report'].forEach(x=>$(x).classList.add('hide'));$(id).classList.remove('hide');document.querySelectorAll('.nav').forEach(n=>n.classList.remove('on'));e.classList.add('on');$('title').textContent={check:'ตรวจสอบอุปกรณ์ลานจอดประจำวัน',history:'ประวัติการตรวจอุปกรณ์',issues:'รายการผิดปกติ / งานค้าง',setup:'ตั้งค่ารายการตรวจ',report:'Report ตรวจสอบอุปกรณ์ลานจอด'}[id];if(id==='report')renderReport();if(id==='history')renderHistory();if(id==='issues'){renderIssues();loadExtraIssues()}}
-async function checkSession(){let r=await fetch('/api/session');let j=await r.json();if(!j.authenticated){location.href='/';return}await load();if(location.hash==='#issues'){page('issues',document.querySelector('.nav[onclick*="issues"]'))}else{await loadExtraIssues()}}
+function page(id,e){['check','history','issues','setup','report','gojak'].forEach(x=>$(x).classList.add('hide'));$(id).classList.remove('hide');document.querySelectorAll('.nav').forEach(n=>n.classList.remove('on'));e.classList.add('on');$('title').textContent={check:'ตรวจสอบอุปกรณ์ลานจอดประจำวัน',history:'ประวัติการตรวจอุปกรณ์',issues:'รายการผิดปกติ / งานค้าง',setup:'ตั้งค่ารายการตรวจ',gojak:'ตรวจ GoJak ประจำวัน',report:'Report ตรวจสอบอุปกรณ์ลานจอด'}[id];if(id==='gojak')goJak.open(users);if(id==='report')renderReport();if(id==='history')renderHistory();if(id==='issues'){renderIssues();loadExtraIssues()}}
+async function checkSession(){let r=await fetch('/api/session');let j=await r.json();if(!j.authenticated){location.href='/';return}await load();if(location.hash==='#gojak'){page('gojak',$('gojakNav'));await loadExtraIssues()}else if(location.hash==='#issues'){page('issues',document.querySelector('.nav[onclick*="issues"]'))}else{await loadExtraIssues()}}
 async function load(){let [d,s,a]=await Promise.all([fetch('/api/daily/state',{cache:'no-store'}),fetch('/api/state',{cache:'no-store'}),fetch('/api/asset/state',{cache:'no-store'})]);if(d.status===401||s.status===401||a.status===401){location.href='/';return}let dj=await d.json(),sj=await s.json(),aj=await a.json();zones=dj.zones||[];items=dj.items||[];records=dj.records||[];users=sj.users||[];assets=aj.assets||[];renderAll()}
 async function api(action,data={}){let r=await fetch('/api/daily/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data})});if(r.status===401){location.href='/';throw new Error('กรุณาเข้าสู่ระบบใหม่')}let j=await r.json();if(!j.ok)throw new Error(j.error||'เกิดข้อผิดพลาด');await load();return j}
 function tbl(h,rows){return '<div class="wrap"><table><tr>'+h.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+(rows.length?rows.join(''):`<tr><td colspan="${h.length}"><div class="empty">ยังไม่มีข้อมูล</div></td></tr>` )+'</table></div>'}
