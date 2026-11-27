@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Check – GoJak | JPARK</title>
+<style>
+:root{color-scheme:light;--ink:#17304f;--muted:#496078;--line:#cedbe8;--blue:#1768ac}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#edf4fa;color:var(--ink);font:15px "Segoe UI",Tahoma,sans-serif}
+main{max-width:1240px;margin:auto;padding:24px}
+nav,.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+a{color:#125a95;text-underline-offset:3px}
+h1{font-size:clamp(24px,4vw,34px);margin:14px 0 0}
+h2{margin:0 0 14px;font-size:20px}
+p{margin:8px 0;color:var(--muted)}
+.panel{background:#fff;border:1px solid var(--line);border-radius:15px;padding:20px;margin:18px 0;box-shadow:0 8px 24px #17304f0a}
+.fields,.checklist{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+label{display:grid;gap:5px;font-weight:600}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{width:100%;padding:8px 10px;border:1px solid #9eb3c8;border-radius:8px;background:white}
+select:disabled{background:#edf2f7}
+fieldset{border:0;padding:0;margin:18px 0;min-width:0}
+legend{font-weight:700;margin-bottom:10px}
+.checklist label{background:#f4f8fc;border-radius:8px;padding:10px}
+button{border:1px solid transparent;border-radius:8px;padding:9px 14px;background:var(--blue);color:#fff;font-weight:600;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+.secondary{background:#e6eff8;border-color:var(--line);color:var(--ink)}
+.actions{margin-top:12px}
+#message,#reportMessage{min-height:1.4em}
+.error,.broken{color:#a02828;font-weight:700}
+.normal{color:#126a49}
+.untested{color:#4e6174}
+.table-wrap{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px;border:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{background:#e8f0f8}
+td:last-child{white-space:pre-wrap}
+.report-head{display:flex;gap:14px;align-items:center;margin:12px 0}
+.report-head img{height:38px;max-width:120px;object-fit:contain}
+.report-head h3{margin:0;font-size:18px}
+@page{size:A4 landscape;margin:9mm}
+@media print{
+  body,main,.panel{background:white;margin:0;padding:0;max-width:none;box-shadow:none;color:#111}
+  .screen-only{display:none!important}
+  #report{border:0}
+  .table-wrap{overflow:visible}
+  table{font-size:9px;table-layout:fixed}
+  th,td{padding:4px}
+  thead{display:table-header-group}
+  tr{break-inside:avoid}
+}
+@media(max-width:600px){main{padding:12px}.panel{padding:14px}}
+</style>
+<script src="/gojak.js" defer></script>
+</head>
+<body>
+<main>
+<header class="screen-only">
+  <nav aria-label="เมนู JPARK">
+    <a href="/">หน้าหลัก JPARK</a>
+    <a href="/daily.html">ตรวจอุปกรณ์ในลาน</a>
+    <a href="/asset.html">ทะเบียนอุปกรณ์</a>
+    <a href="/daily.html#issues">รายการผิดปกติ / งานค้าง</a>
+  </nav>
+  <h1>Daily Check – GoJak</h1>
+</header>
+<section class="panel screen-only" aria-labelledby="formTitle">
+  <h2 id="formTitle">บันทึกผลตรวจแยกตัว</h2>
+  <form id="checkForm">
+    <div class="fields">
+      <label>วันที่ตรวจ <input id="date" type="date" required></label>
+      <label>ชุด <select id="set" required><option value="1">ชุดที่ 1</option><option value="2">ชุดที่ 2</option></select></label>
+      <label>รหัสตัวอุปกรณ์ <input id="unit" maxlength="40" list="units" required></label>
+      <datalist id="units"><option value="GOJAK-01"><option value="GOJAK-02"></datalist>
+      <label>ผู้ตรวจ <input id="inspector" maxlength="60" required></label>
+      <label>ระบบยก <select id="hydraulic" required><option value="">เลือกประเภท</option><option value="yes">ไฮดรอลิก</option><option value="no">กลไก / ไม่มีไฮดรอลิก</option></select></label>
+    </div>
+    <fieldset>
+      <legend>ผลตรวจ 8 หัวข้อ</legend>
+      <div class="checklist" id="checks"></div>
+    </fieldset>
+    <label>หมายเหตุ <textarea id="note" maxlength="500" rows="2" placeholder="ระบุอาการที่พบหรือรายละเอียดเพิ่มเติม"></textarea></label>
+    <div class="actions"><button id="save" disabled>บันทึกผลตรวจ</button><span id="message" role="status"></span></div>
+    <p>บันทึกได้ 1 ครั้งต่อวันต่อรหัสอุปกรณ์ในแต่ละชุด</p>
+  </form>
+</section>
+<section id="report" class="panel" aria-labelledby="reportTitle">
+  <h2 id="reportTitle" class="screen-only">รายงานผลตรวจ GoJak</h2>
+  <div class="fields screen-only">
+    <label>รูปแบบรายงาน <select id="reportMode"><option value="day">รายวัน</option><option value="month">รายเดือน</option></select></label>
+    <label id="dayField">วันที่รายงาน <input type="date" id="reportDay"></label>
+    <label id="monthField" hidden>เดือนรายงาน <input type="month" id="reportMonth"></label>
+  </div>
+  <div class="actions screen-only">
+    <button type="button" class="secondary" id="refresh">โหลดรายงานใหม่</button>
+    <button type="button" id="print" disabled>พิมพ์รายงาน</button>
+    <span id="reportMessage" role="status"></span>
+  </div>
+  <div class="report-head"><img src="/hospital-logo.png" alt="SiPH"><div><h3 id="reportHeading"></h3><p>JPARK • โรงพยาบาลศิริราช ปิยมหาราชการุณย์</p></div></div>
+  <p id="summary"></p>
+  <div class="table-wrap" id="reportTable"></div>
+</section>
+</main>
+</body>
+</html>

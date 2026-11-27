@@ -15,16 +15,20 @@ import (
 )
 
 type ExtraIssue struct {
-	ID        string `json:"id" bson:"id"`
-	Source    string `json:"source" bson:"source"`
-	Title     string `json:"title" bson:"title"`
-	Location  string `json:"location" bson:"location"`
-	Note      string `json:"note" bson:"note"`
-	Status    string `json:"status" bson:"status"`
-	Assignee  string `json:"assignee" bson:"assignee"`
-	CreatedAt string `json:"createdAt" bson:"createdAt"`
-	UpdatedAt string `json:"updatedAt" bson:"updatedAt"`
-	Recovered bool   `json:"recovered" bson:"recovered"`
+	ID               string `json:"id" bson:"id"`
+	Source           string `json:"source" bson:"source"`
+	Title            string `json:"title" bson:"title"`
+	Location         string `json:"location" bson:"location"`
+	Note             string `json:"note" bson:"note"`
+	Status           string `json:"status" bson:"status"`
+	Assignee         string `json:"assignee" bson:"assignee"`
+	CreatedAt        string `json:"createdAt" bson:"createdAt"`
+	UpdatedAt        string `json:"updatedAt" bson:"updatedAt"`
+	InspectionUnit   string `json:"inspectionUnit,omitempty" bson:"inspectionunit,omitempty"`
+	InspectionDate   string `json:"inspectionDate,omitempty" bson:"inspectiondate,omitempty"`
+	InspectionDetail string `json:"inspectionDetail,omitempty" bson:"inspectiondetail,omitempty"`
+	InspectionNote   string `json:"inspectionNote,omitempty" bson:"inspectionnote,omitempty"`
+	Recovered        bool   `json:"recovered" bson:"recovered"`
 }
 
 var extraMu sync.Mutex
@@ -79,8 +83,19 @@ func extraState(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	extraMu.Lock()
-	defer extraMu.Unlock()
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{"issues": extraIssues, "durable": extraCol != nil})
+	list := append([]ExtraIssue{}, extraIssues...)
+	extraMu.Unlock()
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	checks, err := listGoJak(ctx, "", true)
+	if err != nil {
+		http.Error(w, "โหลดงานค้าง GoJak ไม่สำเร็จ", http.StatusServiceUnavailable)
+		return
+	}
+	for _, check := range checks {
+		list = append(list, *check.Work)
+	}
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"issues": list, "durable": extraCol != nil && goJakCol != nil})
 }
 func extraAction(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
@@ -114,6 +129,21 @@ func extraAction(w http.ResponseWriter, r *http.Request) {
 	case "update":
 		if !validStatus(q.Status) || len(q.Note) > 2000 || len(q.Assignee) > 180 {
 			http.Error(w, "invalid status", 400)
+			return
+		}
+		if strings.HasPrefix(q.ID, "GOJAK-") {
+			ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+			defer cancel()
+			found, err := updateGoJakIssue(ctx, q.ID, q.Status, q.Assignee, q.Note)
+			switch {
+			case err != nil:
+				http.Error(w, "บันทึกงานค้าง GoJak ไม่สำเร็จ", http.StatusServiceUnavailable)
+			case !found:
+				http.Error(w, "not found", http.StatusNotFound)
+			default:
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"ok":true}`))
+			}
 			return
 		}
 		found := false
