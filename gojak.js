@@ -44,7 +44,7 @@ function updateSelectedUnits() {
 function renderChecklist() {
   $('checks').innerHTML = [...$('sets').querySelectorAll('input')].map(({value: set, dataset}) => `
     <fieldset id="gojak-unit${set}" class="gojak-unit">
-      <legend>ชุดที่ ${set} · ${esc(dataset.unit)}</legend>
+      <legend>${esc(dataset.name)} · ${esc(dataset.unit)}</legend>
       <label class="gojak-equipment-type">ระบบยก
         <select id="gojak-hydraulic${set}" required>
           <option value="">เลือกประเภท</option>
@@ -52,7 +52,7 @@ function renderChecklist() {
           <option value="no">กลไก / ไม่มีไฮดรอลิก</option>
         </select>
       </label>
-      <button class="soft gojak-mark-normal" type="button" id="gojak-normalAll${set}">ทำเครื่องหมายปกติทั้งชุด</button>
+      <button class="soft gojak-mark-normal" type="button" id="gojak-normalAll${set}">ทำเครื่องหมายปกติทุกหัวข้อ</button>
       <div class="checklist">${topics.map((topic, i) => `
         <fieldset class="gojak-topic" id="gojak-result${set}-${i}">
           <legend>${esc(topic)}</legend>
@@ -84,12 +84,12 @@ function renderReport(rows) {
     ? `บันทึก ${rows.length} รายการ • พบชำรุด ${damaged} รายการ`
     : 'ไม่มีผลตรวจในช่วงที่เลือก';
   if (!rows.length) return;
-  const columns = ['วันที่', 'ชุด / รหัส', 'ผู้ตรวจ', ...topics, 'หมายเหตุ / งานซ่อม', 'จัดการ'];
+  const columns = ['วันที่', 'รหัสอุปกรณ์', 'ผู้ตรวจ', ...topics, 'หมายเหตุ / งานซ่อม', 'จัดการ'];
   $('reportTable').innerHTML = `
     <table><thead><tr>${columns.map(label => `<th scope="col">${esc(label)}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(row => `
       <tr>
-        <td>${esc(row.date)}</td><td>ชุดที่ ${esc(row.set)}<br><strong>${esc(row.unit)}</strong></td>
+        <td>${esc(row.date)}</td><td><strong>${esc(row.unit)}</strong></td>
         <td>${esc(row.inspector)}</td>
         ${row.results.map((status, i) => {
           const label = resultLabel(row, i);
@@ -124,6 +124,8 @@ async function loadReport() {
     if (sequence !== reportRequest) return;
     if (!topics.length) {
       topics = data.topics;
+      $('sets').innerHTML = data.devices.map(device => `
+        <label><input type="checkbox" value="${esc(device.number)}" data-unit="${esc(device.code)}" data-name="${esc(device.name)}"> ${esc(device.code)}</label>`).join('');
       renderChecklist();
     }
     message.textContent = data.durable ? '' : 'ใช้พื้นที่ชั่วคราวของเซิร์ฟเวอร์ ผลตรวจอาจหายเมื่อรีสตาร์ต';
@@ -143,7 +145,7 @@ $('checkForm').addEventListener('submit', async event => {
   const inspector = [...$('inspector').querySelectorAll('input:checked')].map(input => input.value).join(' / ');
   if (!inspector || !selected.length) {
     message.classList.add('error');
-    message.textContent = 'กรุณาติ๊กเลือกผู้ตรวจและชุดที่ตรวจ';
+    message.textContent = 'กรุณาติ๊กเลือกผู้ตรวจและตัวอุปกรณ์';
     return;
   }
   const date = $('date').value;
@@ -169,7 +171,7 @@ $('checkForm').addEventListener('submit', async event => {
         if (result.value.issue) damaged++;
         selected[i].checked = false;
       } else {
-        errors.push(`ชุดที่ ${forms[i].set} ${result.reason.message}`);
+        errors.push(`${forms[i].unit} ${result.reason.message}`);
       }
     });
     if (saved) {
@@ -184,8 +186,8 @@ $('checkForm').addEventListener('submit', async event => {
     }
     message.classList.toggle('error', errors.length > 0);
     message.textContent = [
-      saved ? `บันทึกแล้ว ${saved} ชุด` : '',
-      damaged ? `ส่งเข้างานค้าง ${damaged} ชุด` : '',
+      saved ? `บันทึกแล้ว ${saved} ตัว` : '',
+      damaged ? `ส่งเข้างานค้าง ${damaged} ตัว` : '',
       ...errors,
     ].filter(Boolean).join(' · ');
   } finally {
@@ -202,19 +204,21 @@ function formatDate(value, monthOnly = false) {
 }
 
 function printDailyRows(rows) {
-  return rows.map(row => `
-    <section class="unit">
-      <h2>ชุดที่ ${esc(row.set)} · ${esc(row.unit)}</h2>
-      <p class="meta"><b>ผู้ตรวจ</b> ${esc(row.inspector)} <span><b>ระบบยก</b> ${row.hydraulic ? 'ไฮดรอลิก' : 'กลไก / ไม่มีไฮดรอลิก'}</span></p>
-      <table><thead><tr><th>หัวข้อตรวจ</th><th class="result">ผลตรวจ</th></tr></thead>
-      <tbody>${topics.map((topic, i) => `<tr><td>${esc(topic)}</td><td class="${esc(row.results[i])}">${esc(resultLabel(row, i))}</td></tr>`).join('')}</tbody></table>
-      <p class="note"><b>หมายเหตุ</b> ${esc(row.note || '–')}${row.work ? `<br><b>สถานะงานซ่อม</b> ${esc(row.work.status)}` : ''}</p>
-    </section>`).join('');
+  const shorthand = {normal: '✓', broken: '×', untested: '–'};
+  return `<table class="daily-matrix">
+    <colgroup><col style="width:10%"><col style="width:19%"><col span="8" style="width:6.5%"><col style="width:19%"></colgroup>
+    <thead><tr><th>รหัสอุปกรณ์</th><th>ผู้ตรวจ</th>${topics.map(topic => `<th>${esc(topic)}</th>`).join('')}<th>หมายเหตุ / งานซ่อม</th></tr></thead>
+    <tbody>${rows.map(row => `
+      <tr><th scope="row">${esc(row.unit)}</th><td>${esc(row.inspector)}</td>
+      ${topics.map((_, i) => `<td class="matrix-result ${esc(row.results[i])}">${i === 6 && !row.hydraulic ? 'N/A' : esc(shorthand[row.results[i]])}</td>`).join('')}
+      <td class="note">${esc([row.note, row.work?.status].filter(Boolean).join('\n') || '–')}</td></tr>`).join('')}</tbody>
+    </table>
+    <p class="matrix-legend">✓ ปกติ &nbsp; × ชำรุด–งดใช้ &nbsp; – ยังไม่ได้ทดสอบ &nbsp; N/A ไม่มีไฮดรอลิก</p>`;
 }
 
 function printMonthlyRows(rows) {
   return `<table class="monthly">
-    <thead><tr><th>วันที่ตรวจ</th><th>ชุด / รหัส</th><th>ผู้ตรวจ</th><th>ผลตรวจ</th><th>รายละเอียด / งานซ่อม</th></tr></thead>
+    <thead><tr><th>วันที่ตรวจ</th><th>รหัสอุปกรณ์</th><th>ผู้ตรวจ</th><th>ผลตรวจ</th><th>รายละเอียด / งานซ่อม</th></tr></thead>
     <tbody>${rows.map(row => {
       const failed = topics.filter((_, i) => row.results[i] === 'broken');
       const skipped = topics.filter((_, i) => row.results[i] === 'untested' && (i !== 6 || row.hydraulic));
@@ -224,7 +228,7 @@ function printMonthlyRows(rows) {
         skipped.length ? `ยังไม่ได้ทดสอบ · ${skipped.join(', ')}` : '',
         row.note, row.work?.status,
       ].filter(Boolean);
-      return `<tr><td>${esc(formatDate(row.date))}</td><td>ชุดที่ ${esc(row.set)}<br><b>${esc(row.unit)}</b></td>
+      return `<tr><td>${esc(formatDate(row.date))}</td><td><b>${esc(row.unit)}</b></td>
         <td>${esc(row.inspector)}</td><td>ปกติ ${normal} · ชำรุด ${failed.length}<br>ยังไม่ได้ทดสอบ ${skipped.length}${row.hydraulic ? '' : '<br>ไม่มีไฮดรอลิก'}</td>
         <td class="note">${esc(details.join('\n') || '–')}</td></tr>`;
     }).join('')}</tbody></table>`;
@@ -245,7 +249,7 @@ function printReport() {
   popup.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8">
     <title>${esc(title)} · ${esc(period)}</title>
     <style>
-    @page{size:A4 ${daily ? 'portrait' : 'landscape'};margin:12mm}
+    @page{size:A4 landscape;margin:12mm}
     *{box-sizing:border-box}
     body{font:11pt Tahoma,"Segoe UI",sans-serif;color:#172b43;margin:0}
     header{display:flex;gap:16px;align-items:center;border-bottom:2px solid #244d72;padding-bottom:12px}
@@ -253,8 +257,10 @@ function printReport() {
     h1{font-size:20pt;margin:0 0 4px} h2{font-size:13pt;margin:0;padding:7px 10px;background:#eaf1f8}
     p{margin:6px 0} .period{color:#415b72;font-weight:bold}
     .summary{display:flex;gap:22px;margin:12px 0;padding:8px 0;border-bottom:1px solid #a7b8ca}
-    .unit{border:1px solid #a7b8ca;margin:0 0 12px;break-inside:avoid}
-    .unit p{padding:0 10px}.meta span{margin-left:20px}.result{width:34%}
+    .daily-matrix{font-size:9pt}.daily-matrix th,.daily-matrix td{padding:4px 5px}
+    .daily-matrix thead th,.daily-matrix .matrix-result{text-align:center;vertical-align:middle}
+    .daily-matrix .matrix-result{font-size:11pt}
+    .matrix-legend{font-size:9pt;margin-top:7px}
     table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10pt}
     thead{display:table-header-group}
     th,td{border:1px solid #c5d0dc;text-align:left;vertical-align:top;padding:4px 8px;overflow-wrap:anywhere}
@@ -263,8 +269,6 @@ function printReport() {
     .monthly th:nth-child(3){width:16%}.monthly th:nth-child(4){width:20%}
     .note{white-space:pre-wrap;overflow-wrap:anywhere}
     .broken{color:#9a2626;font-weight:bold}.normal{color:#125744}
-    .sign{display:flex;gap:32px;justify-content:flex-end;margin-top:24px;break-inside:avoid}
-    .sign div{width:180px;text-align:center;padding-top:6px;border-top:1px solid #75889a}
     </style></head><body>
     <header><img src="${esc(location.origin)}/hospital-logo.png" alt="SiPH">
       <div><h1>${esc(title)}</h1><p>JPARK · โรงพยาบาลศิริราช ปิยมหาราชการุณย์</p><p class="period">${esc(formatDate(period, !daily))}</p></div>
@@ -282,7 +286,7 @@ $('reportTable').addEventListener('click', async event => {
   if (!button) return;
   const row = reportRows.find(item => item.id === button.dataset.gojakDelete);
   if (!row) return;
-  const detail = `วันที่ ${row.date} · ชุดที่ ${row.set} · ${row.unit} · ผู้ตรวจ ${row.inspector}`;
+  const detail = `วันที่ ${row.date} · ${row.unit} · ผู้ตรวจ ${row.inspector}`;
   if (!window.confirm(`ลบผลตรวจ GoJak นี้หรือไม่?\n${detail}${row.work ? '\nงานค้างที่ผูกกับผลตรวจนี้จะถูกลบด้วย' : ''}`)) return;
   button.disabled = true;
   const message = $('reportMessage');

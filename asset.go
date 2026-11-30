@@ -32,14 +32,14 @@ type AssetState struct {
 	Assets []Asset `json:"assets" bson:"assets"`
 }
 type assetDoc struct {
-	ID          string  `bson:"_id"`
-	Assets      []Asset `bson:"assets"`
-	GoJakSeeded bool    `bson:"goJakSeeded,omitempty"`
+	ID               string  `bson:"_id"`
+	Assets           []Asset `bson:"assets"`
+	GoJakEightSeeded bool    `bson:"goJakEightSeeded,omitempty"`
 }
 
 var assetMu sync.Mutex
 var assetCol *mongo.Collection
-var assetGoJakSeeded bool
+var assetGoJakEightSeeded bool
 var assetSt = AssetState{Assets: []Asset{}}
 
 func normalizeAssetCategory(x *Asset) bool {
@@ -70,22 +70,26 @@ var goJakUnits = []struct{ id, name string }{
 }
 
 func seedGoJakAssets() {
-	for _, unit := range goJakUnits {
+	for _, unit := range goJakDevices() {
 		exists := false
-		for _, asset := range assetSt.Assets {
-			if strings.EqualFold(strings.TrimSpace(asset.AssetID), unit.id) {
+		for i := range assetSt.Assets {
+			asset := &assetSt.Assets[i]
+			if strings.EqualFold(strings.TrimSpace(asset.AssetID), unit.Code) {
+				if unit.Number <= len(goJakUnits) && asset.Category == "GoJak" && asset.Name == goJakUnits[unit.Number-1].name {
+					asset.Name = unit.Name
+				}
 				exists = true
 				break
 			}
 		}
 		if !exists {
 			assetSt.Assets = append(assetSt.Assets, Asset{
-				ID: nextAssetID(), AssetID: unit.id, Category: "GoJak",
-				Name: unit.name, Location: "พื้นที่ลานจอด", Active: true,
+				ID: nextAssetID(), AssetID: unit.Code, Category: "GoJak",
+				Name: unit.Name, Location: "พื้นที่ลานจอด", Active: true,
 			})
 		}
 	}
-	assetGoJakSeeded = true
+	assetGoJakEightSeeded = true
 }
 
 func initAssetRegister() {
@@ -97,7 +101,7 @@ func initAssetRegister() {
 		e := assetCol.FindOne(ctx, bson.M{"_id": "main"}).Decode(&d)
 		if e == mongo.ErrNoDocuments {
 			seedGoJakAssets()
-			_, e = assetCol.InsertOne(ctx, assetDoc{ID: "main", Assets: assetSt.Assets, GoJakSeeded: assetGoJakSeeded})
+			_, e = assetCol.InsertOne(ctx, assetDoc{ID: "main", Assets: assetSt.Assets, GoJakEightSeeded: assetGoJakEightSeeded})
 		} else if e == nil {
 			assetSt.Assets = d.Assets
 			changed := false
@@ -106,8 +110,8 @@ func initAssetRegister() {
 					changed = true
 				}
 			}
-			assetGoJakSeeded = d.GoJakSeeded
-			if !assetGoJakSeeded {
+			assetGoJakEightSeeded = d.GoJakEightSeeded
+			if !assetGoJakEightSeeded {
 				seedGoJakAssets()
 				changed = true
 			}
@@ -130,7 +134,7 @@ func saveAssets() error {
 	}
 	ctx, c := context.WithTimeout(context.Background(), 15*time.Second)
 	defer c()
-	d := assetDoc{ID: "main", Assets: assetSt.Assets, GoJakSeeded: assetGoJakSeeded}
+	d := assetDoc{ID: "main", Assets: assetSt.Assets, GoJakEightSeeded: assetGoJakEightSeeded}
 	r, e := assetCol.ReplaceOne(ctx, bson.M{"_id": "main"}, d)
 	if e == nil && r.MatchedCount == 0 {
 		_, e = assetCol.InsertOne(ctx, d)

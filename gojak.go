@@ -25,6 +25,23 @@ var goJakTopics = []string{
 	"ระบบยก–ลด", "ระบบล็อก/คันปลด", "การรั่วซึม (ไฮดรอลิก)", "ความสะอาดและป้ายพิกัด",
 }
 
+const goJakDeviceCount = 8
+
+type goJakDevice struct {
+	Number int    `json:"number"`
+	Code   string `json:"code"`
+	Name   string `json:"name"`
+}
+
+func goJakDevices() []goJakDevice {
+	devices := make([]goJakDevice, 0, goJakDeviceCount)
+	for number := 1; number <= goJakDeviceCount; number++ {
+		code := fmt.Sprintf("GOJAK-%02d", number)
+		devices = append(devices, goJakDevice{number, code, "GoJak ตัวที่ " + fmt.Sprintf("%02d", number)})
+	}
+	return devices
+}
+
 type GoJakCheck struct {
 	Date      string   `json:"date" bson:"date"`
 	Set       int      `json:"set" bson:"set"`
@@ -130,7 +147,7 @@ func makeGoJakRecord(check GoJakCheck) (goJakRecord, error) {
 	check.Inspector = strings.TrimSpace(check.Inspector)
 	check.Note = strings.TrimSpace(check.Note)
 	_, dateErr := time.Parse("2006-01-02", check.Date)
-	if dateErr != nil || len(check.Date) != 10 || check.Set < 1 || check.Set > 2 ||
+	if dateErr != nil || len(check.Date) != 10 || check.Set < 1 || check.Set > goJakDeviceCount ||
 		check.Unit == "" || utf8.RuneCountInString(check.Unit) > 40 ||
 		check.Inspector == "" || utf8.RuneCountInString(check.Inspector) > 400 ||
 		len(check.Note) > 1500 || check.Hydraulic == nil || len(check.Results) != len(goJakTopics) {
@@ -157,7 +174,7 @@ func makeGoJakRecord(check GoJakCheck) (goJakRecord, error) {
 		now := time.Now().Format(time.RFC3339)
 		record.Work = &ExtraIssue{
 			ID: id, Source: "GoJak", Title: fmt.Sprintf("GoJak %s • ชำรุด–งดใช้", check.Unit),
-			Location: fmt.Sprintf("ชุดที่ %d", check.Set), Status: "รอดำเนินการ",
+			Location: fmt.Sprintf("GoJak ตัวที่ %02d", check.Set), Status: "รอดำเนินการ",
 			CreatedAt: now, UpdatedAt: now, InspectionDate: check.Date, InspectionUnit: check.Unit,
 			InspectionDetail: fmt.Sprintf("ผู้ตรวจ %s • %s", check.Inspector, strings.Join(failed, ", ")),
 			InspectionNote:   check.Note,
@@ -242,7 +259,7 @@ func goJakHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
-			"topics": goJakTopics, "records": rows, "durable": goJakCol != nil,
+			"topics": goJakTopics, "devices": goJakDevices(), "records": rows, "durable": goJakCol != nil,
 		})
 	case http.MethodPost:
 		var check GoJakCheck

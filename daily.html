@@ -73,7 +73,7 @@ button,.primary,.login-btn{transition:transform .18s ease,filter .18s ease}butto
   <div class="hero"><div><h2>Daily Parking Equipment Inspection</h2><p>บันทึกผลตรวจอุปกรณ์ลานจอด แยกจากระบบ Store โดยอิสระ และมี Report รายเดือน</p></div><img src="hospital-logo.png" alt="SIPH"></div>
 
   <section id="check">
-    <div class="panel"><div class="ph"><div><h3>GoJak ชุดที่ 1 และชุดที่ 2</h3><div class="hint">ตรวจแยกแต่ละตัว 8 หัวข้อ</div></div><button class="primary" onclick="page('gojak',$('gojakNav'))">เปิดแบบตรวจ GoJak</button></div></div>
+    <div class="panel"><div class="ph"><div><h3>GoJak 8 ตัว</h3><div class="hint">ตรวจแยกแต่ละตัว 8 หัวข้อ</div></div><button class="primary" onclick="page('gojak',$('gojakNav'))">เปิดแบบตรวจ GoJak</button></div></div>
     <div class="cards">
       <div class="kpi" style="--a:#1678c8"><div class="label">จุดตรวจทั้งหมด</div><div class="num" id="kTotal">0</div><small class="muted">รายการ</small></div>
       <div class="kpi" style="--a:#198f6a"><div class="label">ปกติ</div><div class="num" id="kOk">0</div><small class="muted">รายการวันนี้</small></div>
@@ -177,11 +177,8 @@ button,.primary,.login-btn{transition:transform .18s ease,filter .18s ease}butto
       <div><label>ผู้ตรวจ</label><div class="people-picker" id="gojak-inspector"></div></div>
     </div>
     <fieldset>
-      <legend>ชุดที่ตรวจ</legend>
-      <div class="people-picker" id="gojak-sets">
-        <label><input type="checkbox" value="1" data-unit="GOJAK-01"> ชุดที่ 1 · GOJAK-01</label>
-        <label><input type="checkbox" value="2" data-unit="GOJAK-02"> ชุดที่ 2 · GOJAK-02</label>
-      </div>
+      <legend>GoJak ที่ตรวจ</legend>
+      <div class="people-picker" id="gojak-sets">กำลังโหลดรายการอุปกรณ์…</div>
     </fieldset>
     <div id="gojak-checks"></div>
     <label>หมายเหตุ <textarea id="gojak-note" maxlength="500" rows="2" placeholder="ระบุอาการที่พบหรือรายละเอียดเพิ่มเติม"></textarea></label>
@@ -207,7 +204,7 @@ button,.primary,.login-btn{transition:transform .18s ease,filter .18s ease}butto
 </section>
 </section>
 </main>
-<script src="/report-signatures.js?v=1"></script><script src="/gojak.js?v=signatures-1"></script>
+<script src="/report-signatures.js?v=1"></script><script src="/gojak.js?v=eight-units-1"></script>
 <script>
 const $=id=>document.getElementById(id);let zones=[],items=[],records=[],users=[],assets=[],goJakIssues=[];
 const today=()=>{let d=new Date(),o=d.getTimezoneOffset();return new Date(d.getTime()-o*60000).toISOString().slice(0,10)};
