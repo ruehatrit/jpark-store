@@ -271,12 +271,10 @@ function printReport() {
     </header>
     <div class="summary"><span><b>${rows.length}</b> รายการตรวจ</span><span><b>${damaged}</b> รายการพบชำรุด</span></div>
     ${daily ? printDailyRows(rows) : printMonthlyRows(rows)}
-    <div class="sign"><div>ผู้ตรวจ</div><div>ผู้รับรอง</div></div>
+    ${ReportSignatures.slot}
     </body></html>`);
   popup.document.close();
-  const print = () => { popup.focus(); popup.print(); };
-  if (popup.document.readyState === 'complete') print();
-  else popup.addEventListener('load', print, {once: true});
+  ReportSignatures.mount(popup, {names: rows.flatMap(row => row.inspector.split(' / '))});
 }
 
 $('reportTable').addEventListener('click', async event => {

@@ -266,6 +266,7 @@ func main() {
 	load()
 	seedGoJakStock()
 	initMembers()
+	initReportSignatures()
 	initAttendance()
 	initDailyCheck()
 	initAssetRegister()
@@ -300,6 +301,8 @@ func main() {
 	http.HandleFunc("/api/login", login)
 	http.HandleFunc("/api/logout", logout)
 	http.HandleFunc("/api/session", sessionStatus)
+	http.HandleFunc("/api/report-signature", requireAuth(reportSignatureHandler))
+	http.HandleFunc("/api/report-signers", requireAuth(reportSignersHandler))
 	http.HandleFunc("/api/state", requireAuth(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		mu.Lock()

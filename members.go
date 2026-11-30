@@ -353,7 +353,7 @@ func membersHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	q.Username = strings.ToLower(strings.TrimSpace(q.Username))
 	q.Name = strings.TrimSpace(q.Name)
-	if !memberUsername.MatchString(q.Username) || strings.EqualFold(q.Username, adminID()) || utf8.RuneCountInString(q.Name) < 1 || len(q.Name) > 200 || (q.Role != "staff" && q.Role != "admin") {
+	if !memberUsername.MatchString(q.Username) || strings.EqualFold(q.Username, adminID()) || utf8.RuneCountInString(q.Name) < 1 || len(q.Name) > 200 || (q.Role != "staff" && q.Role != "manager" && q.Role != "admin") {
 		http.Error(w, "กรุณาตรวจชื่อผู้ใช้ ชื่อ และสิทธิ์ บัญชีแอดมินหลักแก้จากหน้านี้ไม่ได้", 400)
 		return
 	}

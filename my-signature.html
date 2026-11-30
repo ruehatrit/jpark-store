@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ลายเซ็นของฉัน | JPARK</title>
+<style>
+body{margin:0;background:#edf4fa;color:#173552;font:16px/1.55 Tahoma,sans-serif}
+main{max-width:600px;margin:32px auto;padding:20px;background:white;border:1px solid #cbd9e8;border-radius:14px}
+h1{line-height:1.2}label{display:block}input,button{font:inherit}input{max-width:100%}
+button{padding:7px 12px;margin:8px 5px 0 0}img{max-width:min(260px,100%);max-height:110px;object-fit:contain}
+#status{min-height:1.6em}[hidden]{display:none}
+</style>
+<script src="/my-signature.js" defer></script>
+</head>
+<body><main>
+<a href="/">← กลับหน้าหลัก JPARK</a>
+<h1>ลายเซ็นของฉัน</h1>
+<p id="identity"></p>
+<p>เลือกรูป PNG หรือ JPG ไม่เกิน 1 MB เมื่อเลือกบัญชีนี้ในรายงาน ระบบจะดึงรูปลายเซ็นที่บันทึกไว้</p>
+<p id="previewBox" hidden><img id="preview" alt="ตัวอย่างลายเซ็น"></p>
+<form id="signatureForm">
+<label for="signatureFile">เลือกรูปลายเซ็น</label>
+<input type="file" id="signatureFile" accept="image/png,image/jpeg" required disabled>
+<div><button id="save" disabled>บันทึกลายเซ็น</button><button type="button" id="remove" disabled>ลบลายเซ็นที่บันทึกไว้</button></div>
+</form>
+<p id="status" role="status" aria-live="polite"></p>
+</main></body></html>
