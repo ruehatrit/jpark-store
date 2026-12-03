@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -370,8 +371,12 @@ func pmFilesHandler(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(503)
 		return
 	}
-	if count >= 5 {
-		http.Error(w, "แนบได้ไม่เกิน 5 ไฟล์ต่อจุดหรืออุปกรณ์ต่อเดือน", 400)
+	limit := int64(5)
+	if strings.HasPrefix(key, "point:") {
+		limit = 30
+	}
+	if count >= limit {
+		http.Error(w, fmt.Sprintf("แนบได้ไม่เกิน %d ไฟล์ต่อรายการต่อเดือน", limit), 400)
 		return
 	}
 	f := PMFile{EvidenceDate: evidenceDate, ID: id, Month: month, Key: key, Name: name, MIME: kind, Size: len(data), UploadedBy: actor.Username, UploadedAt: time.Now().UTC(), Digest: digest, Data: data}
