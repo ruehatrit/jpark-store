@@ -22,17 +22,19 @@ type PMInternetTest struct {
 	Provider string   `json:"provider" bson:"provider"`
 }
 type PMResult struct {
-	PhotoScope string          `json:"photoScope,omitempty" bson:"photoScope,omitempty"`
-	Location   string          `json:"location,omitempty" bson:"location,omitempty"`
-	Internet   *PMInternetTest `json:"internet,omitempty" bson:"internet,omitempty"`
-	Key        string          `json:"key" bson:"key"`
-	Name       string          `json:"name" bson:"name"`
-	Group      string          `json:"group" bson:"group"`
-	Status     string          `json:"status" bson:"status"`
-	Note       string          `json:"note" bson:"note"`
-	Inspector  string          `json:"inspector" bson:"inspector"`
-	Inspectors []string        `json:"inspectors" bson:"inspectors"`
-	Updated    string          `json:"updated" bson:"updated"`
+	Hidden         bool            `json:"hidden,omitempty" bson:"hidden,omitempty"`
+	DisplayHeading string          `json:"displayHeading,omitempty" bson:"displayHeading,omitempty"`
+	PhotoScope     string          `json:"photoScope,omitempty" bson:"photoScope,omitempty"`
+	Location       string          `json:"location,omitempty" bson:"location,omitempty"`
+	Internet       *PMInternetTest `json:"internet,omitempty" bson:"internet,omitempty"`
+	Key            string          `json:"key" bson:"key"`
+	Name           string          `json:"name" bson:"name"`
+	Group          string          `json:"group" bson:"group"`
+	Status         string          `json:"status" bson:"status"`
+	Note           string          `json:"note" bson:"note"`
+	Inspector      string          `json:"inspector" bson:"inspector"`
+	Inspectors     []string        `json:"inspectors" bson:"inspectors"`
+	Updated        string          `json:"updated" bson:"updated"`
 }
 type PMDoc struct {
 	ID      string              `bson:"_id"`
@@ -157,7 +159,7 @@ func pmHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 400)
 		return
 	}
-	if r.Method != http.MethodGet && r.Method != http.MethodPost {
+	if r.Method != http.MethodGet && r.Method != http.MethodPost && r.Method != http.MethodPatch {
 		w.WriteHeader(405)
 		return
 	}
@@ -184,11 +186,53 @@ func pmHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 16384)
 	var x PMResult
-	if json.NewDecoder(r.Body).Decode(&x) != nil || !normalizePMResult(&x) {
-		http.Error(w, "กรุณาตรวจข้อมูลและเลือกผู้ทำ PM อย่างน้อยหนึ่งคน", 400)
-		return
+	if r.Method == http.MethodPatch {
+		var edit struct {
+			Key     string `json:"key"`
+			Action  string `json:"action"`
+			Name    string `json:"name"`
+			Heading string `json:"heading"`
+		}
+		if json.NewDecoder(r.Body).Decode(&edit) != nil || !strings.HasPrefix(edit.Key, "internet:") {
+			http.Error(w, "แก้ได้เฉพาะหัวข้อที่เพิ่มเอง", 400)
+			return
+		}
+		existing, ok := results[edit.Key]
+		if !ok {
+			http.Error(w, "ไม่พบหัวข้อในเดือนนี้", 404)
+			return
+		}
+		x = existing
+		x.Key = edit.Key
+		switch edit.Action {
+		case "rename":
+			edit.Name, edit.Heading = strings.TrimSpace(edit.Name), strings.TrimSpace(edit.Heading)
+			if edit.Name == "" || len(edit.Name) > 200 || len(edit.Heading) > 140 {
+				http.Error(w, "ตรวจชื่อหัวข้อหรือชื่อกลุ่ม", 400)
+				return
+			}
+			x.Name, x.DisplayHeading = edit.Name, edit.Heading
+		case "hide":
+			x.Hidden = true
+		case "restore":
+			x.Hidden = false
+		default:
+			http.Error(w, "คำสั่งไม่ถูกต้อง", 400)
+			return
+		}
+	} else {
+		if json.NewDecoder(r.Body).Decode(&x) != nil || !normalizePMResult(&x) {
+			http.Error(w, "กรุณาตรวจข้อมูลและเลือกผู้ทำ PM อย่างน้อยหนึ่งคน", 400)
+			return
+		}
+		previous := results[x.Key]
+		if previous.Hidden {
+			http.Error(w, "หัวข้อนี้ถูกซ่อน กรุณากู้คืนก่อนแก้ไข", 409)
+			return
+		}
+		x.Hidden, x.DisplayHeading = false, previous.DisplayHeading
+		x.Updated = time.Now().In(time.FixedZone("ICT", 7*3600)).Format(time.RFC3339)
 	}
-	x.Updated = time.Now().In(time.FixedZone("ICT", 7*3600)).Format(time.RFC3339)
 	next := map[string]PMResult{}
 	for k, v := range results {
 		next[k] = v
